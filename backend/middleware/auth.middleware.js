@@ -1,47 +1,43 @@
 const jwt = require('jsonwebtoken');
 const config = require('../config');
+const { unauthorizedResponse, forbiddenResponse } = require('../utils/response');
 
 function ensureWebToken(req, res, next) {
   const token = req.headers['authorization'];
   if (!token) {
-    return res.sendStatus(403);
+    const { response, statusCode } = unauthorizedResponse('No token provided');
+    return res.status(statusCode).json(response);
   }
-  jwt.verify(token, config.JWT_SECRET_KEY, async function (err, _data) {
+  jwt.verify(token, config.JWT_SECRET_KEY, function (err, decoded) {
     if (err) {
-      return res.sendStatus(403);
+      const { response, statusCode } = unauthorizedResponse('Invalid token');
+      return res.status(statusCode).json(response);
     }
-    try {
-      const decoded = await jwt.decode(token, { complete: true, json: true });
-      req.user = decoded['payload'];
-      req.user_id = req.user.id;
-      req.email = req.user.email;
-      req.address = req.user.address;
-      return next();
-    } catch (_e) {
-      return res.sendStatus(403);
-    }
+    req.user = decoded;
+    req.user_id = decoded.id;
+    req.email = decoded.email;
+    req.address = decoded.address;
+    return next();
   });
 }
 
 function ensureWebTokenForAdmin(req, res, next) {
   const token = req.headers['authorization'];
   if (!token) {
-    return res.sendStatus(403);
+    const { response, statusCode } = unauthorizedResponse('No token provided');
+    return res.status(statusCode).json(response);
   }
-  jwt.verify(token, config.JWT_SECRET_KEY, async function (err, _data) {
+  jwt.verify(token, config.JWT_SECRET_KEY, function (err, decoded) {
     if (err) {
-      return res.sendStatus(403);
+      const { response, statusCode } = unauthorizedResponse('Invalid token');
+      return res.status(statusCode).json(response);
     }
-    try {
-      const decoded = await jwt.decode(token, { complete: true, json: true });
-      req.user = decoded['payload'];
-      if (req.user.role != 'cpadmin') {
-        return res.sendStatus(403);
-      }
-      return next();
-    } catch (_e) {
-      return res.sendStatus(403);
+    req.user = decoded;
+    if (decoded.role !== 'cpadmin') {
+      const { response, statusCode } = forbiddenResponse('Admin access required');
+      return res.status(statusCode).json(response);
     }
+    return next();
   });
 }
 
